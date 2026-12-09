@@ -2085,298 +2085,6 @@ export default function Tracker() {
               />
             </label>
 
-            <div
-              className="package-location-builder"
-              style={{ display: "grid", gap: 14, margin: "12px 0" }}
-            >
-              <div
-                className="package-builder-heading"
-                style={{ fontWeight: 700 }}
-              >
-                PACKAGE DETAILS{" "}
-                <span style={{ fontWeight: 400, fontSize: 11 }}>
-                  OPTIONAL · SELECT ANY THAT APPLY
-                </span>
-              </div>
-
-              <div
-                className="package-choice-group"
-                style={{ display: "grid", gap: 8 }}
-              >
-                <div
-                  className="package-choice-label"
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: ".06em",
-                  }}
-                >
-                  STORE / SENDER
-                </div>
-                <div
-                  className="package-choice-grid"
-                  style={{ display: "flex", flexWrap: "wrap", gap: 8 }}
-                >
-                  {[
-                    { label: "Walmart", color: "#2878e5" },
-                    { label: "Hello Fresh", color: "#269b55" },
-                    { label: "Pet Valu", color: "#8b4bb8" },
-                    { label: "Treatsmart", color: "#e04444" },
-                    { label: "Tires", color: "#222222" },
-                  ].map((option) => (
-                    <button
-                      key={option.label}
-                      type="button"
-                      className={`package-choice ${packageBrand === option.label ? "selected" : ""}`}
-                      onClick={() =>
-                        setPackageBrand(
-                          packageBrand === option.label ? "" : option.label,
-                        )
-                      }
-                      aria-pressed={packageBrand === option.label}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 7,
-                        padding: "8px 11px",
-                        borderRadius: 18,
-                        border:
-                          packageBrand === option.label
-                            ? "2px solid #2563eb"
-                            : "1px solid #cbd5e1",
-                        background:
-                          packageBrand === option.label ? "#eff6ff" : "white",
-                        color: "#1f2937",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <span
-                        className="package-color-dot"
-                        style={{ backgroundColor: option.color }}
-                      />
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div
-                className="package-choice-group"
-                style={{ display: "grid", gap: 8 }}
-              >
-                <div
-                  className="package-choice-label"
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: ".06em",
-                  }}
-                >
-                  TAPE COLOR
-                </div>
-                <div
-                  className="package-choice-grid"
-                  style={{ display: "flex", flexWrap: "wrap", gap: 8 }}
-                >
-                  {[
-                    { label: "Yellow", color: "#f4d21f" },
-                    { label: "Green", color: "#269b55" },
-                    { label: "Blue", color: "#2878e5" },
-                    { label: "Red", color: "#e04444" },
-                    { label: "Black", color: "#222222" },
-                    { label: "White", color: "#ffffff" },
-                  ].map((option) => (
-                    <button
-                      key={option.label}
-                      type="button"
-                      className={`package-choice ${tapeColor === option.label ? "selected" : ""}`}
-                      onClick={() =>
-                        setTapeColor(
-                          tapeColor === option.label ? "" : option.label,
-                        )
-                      }
-                      aria-pressed={tapeColor === option.label}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 7,
-                        padding: "8px 11px",
-                        borderRadius: 18,
-                        border:
-                          tapeColor === option.label
-                            ? "2px solid #2563eb"
-                            : "1px solid #cbd5e1",
-                        background:
-                          tapeColor === option.label ? "#eff6ff" : "white",
-                        color: "#1f2937",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <span
-                        className="package-color-dot"
-                        style={{ backgroundColor: option.color }}
-                      />
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div
-                className="package-choice-group"
-                style={{ display: "grid", gap: 8 }}
-              >
-                <div
-                  className="package-choice-label"
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: ".06em",
-                  }}
-                >
-                  PACKAGE SIZE
-                </div>
-                <div
-                  className="package-choice-grid"
-                  style={{ display: "flex", flexWrap: "wrap", gap: 8 }}
-                >
-                  {["Small", "Medium", "Large"].map((option) => (
-                    <button
-                      key={option}
-                      type="button"
-                      className={`package-choice ${packageSize === option ? "selected" : ""}`}
-                      onClick={() =>
-                        setPackageSize(packageSize === option ? "" : option)
-                      }
-                      aria-pressed={packageSize === option}
-                      style={{
-                        padding: "8px 12px",
-                        borderRadius: 18,
-                        border:
-                          packageSize === option
-                            ? "2px solid #2563eb"
-                            : "1px solid #cbd5e1",
-                        background:
-                          packageSize === option ? "#eff6ff" : "white",
-                        color: "#1f2937",
-                        cursor: "pointer",
-                      }}
-                    >
-                      {option}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div
-                className="package-choice-group"
-                style={{ display: "grid", gap: 8 }}
-              >
-                <div
-                  className="package-choice-label"
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: ".06em",
-                  }}
-                >
-                  WHERE IS IT?
-                </div>
-                <div
-                  className="package-choice-grid"
-                  style={{ display: "flex", flexWrap: "wrap", gap: 8 }}
-                >
-                  <button
-                    type="button"
-                    className={`package-choice ${packageLocation === "Floor" ? "selected" : ""}`}
-                    onClick={() =>
-                      setPackageLocation(
-                        packageLocation === "Floor" ? "" : "Floor",
-                      )
-                    }
-                    aria-pressed={packageLocation === "Floor"}
-                    style={{
-                      padding: "8px 12px",
-                      borderRadius: 18,
-                      border:
-                        packageLocation === "Floor"
-                          ? "2px solid #2563eb"
-                          : "1px solid #cbd5e1",
-                      background:
-                        packageLocation === "Floor" ? "#eff6ff" : "white",
-                      color: "#1f2937",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Floor
-                  </button>
-                  {Array.from({ length: 14 }, (_, index) =>
-                    String(1000 + index * 500),
-                  ).map((shelf) => (
-                    <button
-                      key={shelf}
-                      type="button"
-                      className={`package-choice ${packageLocation === `Shelf ${shelf}` ? "selected" : ""}`}
-                      onClick={() =>
-                        setPackageLocation(
-                          packageLocation === `Shelf ${shelf}`
-                            ? ""
-                            : `Shelf ${shelf}`,
-                        )
-                      }
-                      aria-pressed={packageLocation === `Shelf ${shelf}`}
-                      style={{
-                        padding: "8px 12px",
-                        borderRadius: 18,
-                        border:
-                          packageLocation === `Shelf ${shelf}`
-                            ? "2px solid #2563eb"
-                            : "1px solid #cbd5e1",
-                        background:
-                          packageLocation === `Shelf ${shelf}`
-                            ? "#eff6ff"
-                            : "white",
-                        color: "#1f2937",
-                        cursor: "pointer",
-                      }}
-                    >
-                      {shelf}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <label>
-                EXTRA DETAILS <span>OPTIONAL</span>
-                <input
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="e.g. behind passenger seat, fragile, long item…"
-                />
-              </label>
-              <div
-                className="package-description-preview"
-                style={{
-                  padding: 10,
-                  borderRadius: 8,
-                  background: "#f1f5f9",
-                  color: "#334155",
-                  fontSize: 13,
-                }}
-              >
-                <strong>Package note preview:</strong>{" "}
-                {[
-                  packageBrand,
-                  tapeColor ? `${tapeColor} tape` : "",
-                  packageSize,
-                  packageLocation,
-                  description.trim(),
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || "No package details selected"}
-              </div>
-            </div>
-
             <label className="address-field">
               DELIVERY ADDRESS <b>*</b>
               <textarea
@@ -2388,7 +2096,7 @@ export default function Tracker() {
                   window.setTimeout(() => setSuggestionsOpen(false), 180);
                 }}
                 placeholder="Start typing a street address…"
-                rows={3}
+                rows={2}
                 autoComplete="off"
               />
               {suggestionsOpen && suggestions.length > 0 && (
@@ -2419,6 +2127,223 @@ export default function Tracker() {
                 </div>
               )}
             </label>
+
+            <div
+              className="package-location-builder"
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gap: 10,
+                margin: "10px 0",
+                padding: 12,
+                border: "1px solid #dbe2ea",
+                borderRadius: 12,
+                background: "#f8fafc",
+              }}
+            >
+              <div
+                style={{
+                  gridColumn: "1 / -1",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <strong style={{ fontSize: 13 }}>PACKAGE DETAILS</strong>
+                <span style={{ fontSize: 10, color: "#64748b" }}>
+                  OPTIONAL · QUICK SELECT
+                </span>
+              </div>
+
+              <label style={{ minWidth: 0 }}>
+                STORE / SENDER
+                <span
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 7,
+                    marginTop: 5,
+                  }}
+                >
+                  {packageBrand && (
+                    <span
+                      className="package-color-dot"
+                      style={{
+                        backgroundColor: (
+                          {
+                            Walmart: "#2878e5",
+                            "Hello Fresh": "#269b55",
+                            "Pet Valu": "#8b4bb8",
+                            Treatsmart: "#e04444",
+                            Tires: "#222222",
+                          } as Record<string, string>
+                        )[packageBrand],
+                      }}
+                    />
+                  )}
+                  <select
+                    value={packageBrand}
+                    onChange={(e) => setPackageBrand(e.target.value)}
+                    style={{
+                      width: "100%",
+                      minWidth: 0,
+                      padding: "10px 8px",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: 8,
+                      background: "white",
+                      color: "#1f2937",
+                    }}
+                  >
+                    <option value="">Select store</option>
+                    <option value="Walmart">Walmart</option>
+                    <option value="Hello Fresh">Hello Fresh</option>
+                    <option value="Pet Valu">Pet Valu</option>
+                    <option value="Treatsmart">Treatsmart</option>
+                    <option value="Tires">Tires</option>
+                  </select>
+                </span>
+              </label>
+
+              <label style={{ minWidth: 0 }}>
+                TAPE COLOR
+                <span
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 7,
+                    marginTop: 5,
+                  }}
+                >
+                  {tapeColor && (
+                    <span
+                      className="package-color-dot"
+                      style={{
+                        backgroundColor: (
+                          {
+                            Yellow: "#f4d21f",
+                            Green: "#269b55",
+                            Blue: "#2878e5",
+                            Red: "#e04444",
+                            Black: "#222222",
+                            White: "#ffffff",
+                          } as Record<string, string>
+                        )[tapeColor],
+                        border:
+                          tapeColor === "White"
+                            ? "1px solid #94a3b8"
+                            : undefined,
+                      }}
+                    />
+                  )}
+                  <select
+                    value={tapeColor}
+                    onChange={(e) => setTapeColor(e.target.value)}
+                    style={{
+                      width: "100%",
+                      minWidth: 0,
+                      padding: "10px 8px",
+                      border: "1px solid #cbd5e1",
+                      borderRadius: 8,
+                      background: "white",
+                      color: "#1f2937",
+                    }}
+                  >
+                    <option value="">No tape / select</option>
+                    {["Yellow", "Green", "Blue", "Red", "Black", "White"].map(
+                      (color) => (
+                        <option key={color} value={color}>
+                          {color}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </span>
+              </label>
+
+              <label style={{ minWidth: 0 }}>
+                PACKAGE SIZE
+                <select
+                  value={packageSize}
+                  onChange={(e) => setPackageSize(e.target.value)}
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    marginTop: 5,
+                    padding: "10px 8px",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: 8,
+                    background: "white",
+                    color: "#1f2937",
+                  }}
+                >
+                  <option value="">Select size</option>
+                  <option value="Small">Small</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Large">Large</option>
+                </select>
+              </label>
+
+              <label style={{ minWidth: 0 }}>
+                TRUCK LOCATION
+                <select
+                  value={packageLocation}
+                  onChange={(e) => setPackageLocation(e.target.value)}
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    marginTop: 5,
+                    padding: "10px 8px",
+                    border: "1px solid #cbd5e1",
+                    borderRadius: 8,
+                    background: "white",
+                    color: "#1f2937",
+                  }}
+                >
+                  <option value="">Select location</option>
+                  <option value="Floor">Floor</option>
+                  {Array.from({ length: 14 }, (_, index) =>
+                    String(1000 + index * 500),
+                  ).map((shelf) => (
+                    <option key={shelf} value={`Shelf ${shelf}`}>
+                      Shelf {shelf}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label style={{ gridColumn: "1 / -1", minWidth: 0 }}>
+                EXTRA DETAILS <span>OPTIONAL</span>
+                <input
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="e.g. fragile, long item, behind passenger seat…"
+                />
+              </label>
+
+              <div
+                className="package-description-preview"
+                style={{
+                  gridColumn: "1 / -1",
+                  padding: "8px 10px",
+                  borderRadius: 8,
+                  background: "#eaf0f6",
+                  color: "#334155",
+                  fontSize: 12,
+                }}
+              >
+                <strong>Package note:</strong>{" "}
+                {[
+                  packageBrand,
+                  tapeColor ? `${tapeColor} tape` : "",
+                  packageSize,
+                  packageLocation,
+                  description.trim(),
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "No details selected"}
+              </div>
+            </div>
 
             <button className="add-button" disabled={busy}>
               {busy ? (
