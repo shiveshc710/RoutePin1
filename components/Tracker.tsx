@@ -475,6 +475,10 @@ export default function Tracker() {
   const [name, setName] = useState("");
 
   const [description, setDescription] = useState("");
+  const [packageBrand, setPackageBrand] = useState("");
+  const [tapeColor, setTapeColor] = useState("");
+  const [packageSize, setPackageSize] = useState("");
+  const [packageLocation, setPackageLocation] = useState("");
 
   const [busy, setBusy] = useState(false);
 
@@ -1051,7 +1055,15 @@ export default function Tracker() {
       const packageItem: PackageItem = {
         id: crypto.randomUUID(),
         barcode: normalizedBarcode,
-        description: description.trim(),
+        description: [
+          packageBrand,
+          tapeColor ? `${tapeColor} tape` : "",
+          packageSize,
+          packageLocation,
+          description.trim(),
+        ]
+          .filter(Boolean)
+          .join(" · "),
       };
       const stopName = name.trim() || parsed?.name || "";
       const activeMatch = stops.find((stop) =>
@@ -1131,6 +1143,10 @@ export default function Tracker() {
       setBarcode("");
       setName("");
       setDescription("");
+      setPackageBrand("");
+      setTapeColor("");
+      setPackageSize("");
+      setPackageLocation("");
 
       selectedPlaceRef.current = null;
       placesSessionRef.current = null;
@@ -1195,19 +1211,62 @@ export default function Tracker() {
       return;
     }
 
+    if (!navigator.geolocation) {
+      setMessage(
+        "This browser does not support GPS location. Enable location services or try another browser.",
+      );
+      return;
+    }
+
     setOptimizing(true);
-    setMessage("Optimizing route from 985 Moodie Drive…");
+    setMessage("Getting your current GPS location…");
 
     try {
-      // Fixed station location: 985 Moodie Drive, Nepean, ON.
+      const currentLocation = await new Promise<{ lat: number; lng: number }>(
+        (resolve, reject) => {
+          navigator.geolocation.getCurrentPosition(
+            (position) =>
+              resolve({
+                lat: position.coords.latitude,
+                lng: position.coords.longitude,
+              }),
+            (error) => {
+              if (error.code === error.PERMISSION_DENIED) {
+                reject(
+                  new Error(
+                    "Location permission was denied. Allow RoutePin to access your location, then optimize again.",
+                  ),
+                );
+              } else if (error.code === error.TIMEOUT) {
+                reject(
+                  new Error(
+                    "Could not get your GPS location in time. Move somewhere with a better GPS signal and try again.",
+                  ),
+                );
+              } else {
+                reject(
+                  new Error(
+                    "Your current GPS location is unavailable. Check that location services are enabled and try again.",
+                  ),
+                );
+              }
+            },
+            { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+          );
+        },
+      );
+
+      // Start at the phone's current GPS position and finish at the FedEx station.
       const station = { lat: 45.2791694, lng: -75.8085255 };
-      // Include the station at both ends to create a round trip.
       const coordinates = [
-        `${station.lng},${station.lat}`,
+        `${currentLocation.lng},${currentLocation.lat}`,
         ...stops.map((stop) => `${stop.lng},${stop.lat}`),
         `${station.lng},${station.lat}`,
       ].join(";");
 
+      setMessage(
+        "Optimizing route from your current location to 985 Moodie Drive…",
+      );
       const response = await fetch(
         `https://router.project-osrm.org/trip/v1/driving/${coordinates}?source=first&destination=last&roundtrip=false&overview=false`,
       );
@@ -1217,20 +1276,14 @@ export default function Tracker() {
       }
 
       const result = await response.json();
-
       if (result.code !== "Ok" || !Array.isArray(result.waypoints)) {
         throw new Error(
-          "Could not find a drivable round-trip route. Check the map pins and try again.",
+          "Could not find a drivable route from your current location to 985 Moodie Drive. Check the map pins and try again.",
         );
       }
 
-      // Input waypoint 0 and the final waypoint are the station;
-      // delivery waypoints are input indices 1 through stops.length.
       const optimized = stops
-        .map((stop, index) => ({
-          stop,
-          waypoint: result.waypoints[index + 1],
-        }))
+        .map((stop, index) => ({ stop, waypoint: result.waypoints[index + 1] }))
         .sort(
           (a, b) =>
             (a.waypoint?.waypoint_index ?? Number.MAX_SAFE_INTEGER) -
@@ -1249,7 +1302,7 @@ export default function Tracker() {
 
       setStops(optimized);
       setMessage(
-        "Route optimized from 985 Moodie Drive and back. Follow the reordered stop list from top to bottom. Live traffic is not included.",
+        "Route optimized from your current GPS location, through your delivery stops, and ending at 985 Moodie Drive. Follow the reordered stop list from top to bottom. Live traffic is not included.",
       );
     } catch (error) {
       setMessage(
@@ -1301,6 +1354,10 @@ export default function Tracker() {
     setAddress("");
     setName("");
     setDescription("");
+    setPackageBrand("");
+    setTapeColor("");
+    setPackageSize("");
+    setPackageLocation("");
 
     setSuggestions([]);
     setSuggestionsOpen(false);
@@ -2028,14 +2085,297 @@ export default function Tracker() {
               />
             </label>
 
-            <label>
-              THIS PACKAGE'S TRUCK LOCATION <span>OPTIONAL</span>
-              <input
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="e.g. Large box — behind passenger seat"
-              />
-            </label>
+            <div
+              className="package-location-builder"
+              style={{ display: "grid", gap: 14, margin: "12px 0" }}
+            >
+              <div
+                className="package-builder-heading"
+                style={{ fontWeight: 700 }}
+              >
+                PACKAGE DETAILS{" "}
+                <span style={{ fontWeight: 400, fontSize: 11 }}>
+                  OPTIONAL · SELECT ANY THAT APPLY
+                </span>
+              </div>
+
+              <div
+                className="package-choice-group"
+                style={{ display: "grid", gap: 8 }}
+              >
+                <div
+                  className="package-choice-label"
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: ".06em",
+                  }}
+                >
+                  STORE / SENDER
+                </div>
+                <div
+                  className="package-choice-grid"
+                  style={{ display: "flex", flexWrap: "wrap", gap: 8 }}
+                >
+                  {[
+                    { label: "Walmart", color: "#2878e5" },
+                    { label: "Hello Fresh", color: "#269b55" },
+                    { label: "Pet Valu", color: "#8b4bb8" },
+                    { label: "Treatsmart", color: "#e04444" },
+                    { label: "Tires", color: "#222222" },
+                  ].map((option) => (
+                    <button
+                      key={option.label}
+                      type="button"
+                      className={`package-choice ${packageBrand === option.label ? "selected" : ""}`}
+                      onClick={() =>
+                        setPackageBrand(
+                          packageBrand === option.label ? "" : option.label,
+                        )
+                      }
+                      aria-pressed={packageBrand === option.label}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 7,
+                        padding: "8px 11px",
+                        borderRadius: 18,
+                        border:
+                          packageBrand === option.label
+                            ? "2px solid #2563eb"
+                            : "1px solid #cbd5e1",
+                        background:
+                          packageBrand === option.label ? "#eff6ff" : "white",
+                        color: "#1f2937",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <span
+                        className="package-color-dot"
+                        style={{ backgroundColor: option.color }}
+                      />
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div
+                className="package-choice-group"
+                style={{ display: "grid", gap: 8 }}
+              >
+                <div
+                  className="package-choice-label"
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: ".06em",
+                  }}
+                >
+                  TAPE COLOR
+                </div>
+                <div
+                  className="package-choice-grid"
+                  style={{ display: "flex", flexWrap: "wrap", gap: 8 }}
+                >
+                  {[
+                    { label: "Yellow", color: "#f4d21f" },
+                    { label: "Green", color: "#269b55" },
+                    { label: "Blue", color: "#2878e5" },
+                    { label: "Red", color: "#e04444" },
+                    { label: "Black", color: "#222222" },
+                    { label: "White", color: "#ffffff" },
+                  ].map((option) => (
+                    <button
+                      key={option.label}
+                      type="button"
+                      className={`package-choice ${tapeColor === option.label ? "selected" : ""}`}
+                      onClick={() =>
+                        setTapeColor(
+                          tapeColor === option.label ? "" : option.label,
+                        )
+                      }
+                      aria-pressed={tapeColor === option.label}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 7,
+                        padding: "8px 11px",
+                        borderRadius: 18,
+                        border:
+                          tapeColor === option.label
+                            ? "2px solid #2563eb"
+                            : "1px solid #cbd5e1",
+                        background:
+                          tapeColor === option.label ? "#eff6ff" : "white",
+                        color: "#1f2937",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <span
+                        className="package-color-dot"
+                        style={{ backgroundColor: option.color }}
+                      />
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div
+                className="package-choice-group"
+                style={{ display: "grid", gap: 8 }}
+              >
+                <div
+                  className="package-choice-label"
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: ".06em",
+                  }}
+                >
+                  PACKAGE SIZE
+                </div>
+                <div
+                  className="package-choice-grid"
+                  style={{ display: "flex", flexWrap: "wrap", gap: 8 }}
+                >
+                  {["Small", "Medium", "Large"].map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      className={`package-choice ${packageSize === option ? "selected" : ""}`}
+                      onClick={() =>
+                        setPackageSize(packageSize === option ? "" : option)
+                      }
+                      aria-pressed={packageSize === option}
+                      style={{
+                        padding: "8px 12px",
+                        borderRadius: 18,
+                        border:
+                          packageSize === option
+                            ? "2px solid #2563eb"
+                            : "1px solid #cbd5e1",
+                        background:
+                          packageSize === option ? "#eff6ff" : "white",
+                        color: "#1f2937",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {option}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div
+                className="package-choice-group"
+                style={{ display: "grid", gap: 8 }}
+              >
+                <div
+                  className="package-choice-label"
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: ".06em",
+                  }}
+                >
+                  WHERE IS IT?
+                </div>
+                <div
+                  className="package-choice-grid"
+                  style={{ display: "flex", flexWrap: "wrap", gap: 8 }}
+                >
+                  <button
+                    type="button"
+                    className={`package-choice ${packageLocation === "Floor" ? "selected" : ""}`}
+                    onClick={() =>
+                      setPackageLocation(
+                        packageLocation === "Floor" ? "" : "Floor",
+                      )
+                    }
+                    aria-pressed={packageLocation === "Floor"}
+                    style={{
+                      padding: "8px 12px",
+                      borderRadius: 18,
+                      border:
+                        packageLocation === "Floor"
+                          ? "2px solid #2563eb"
+                          : "1px solid #cbd5e1",
+                      background:
+                        packageLocation === "Floor" ? "#eff6ff" : "white",
+                      color: "#1f2937",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Floor
+                  </button>
+                  {Array.from({ length: 14 }, (_, index) =>
+                    String(1000 + index * 500),
+                  ).map((shelf) => (
+                    <button
+                      key={shelf}
+                      type="button"
+                      className={`package-choice ${packageLocation === `Shelf ${shelf}` ? "selected" : ""}`}
+                      onClick={() =>
+                        setPackageLocation(
+                          packageLocation === `Shelf ${shelf}`
+                            ? ""
+                            : `Shelf ${shelf}`,
+                        )
+                      }
+                      aria-pressed={packageLocation === `Shelf ${shelf}`}
+                      style={{
+                        padding: "8px 12px",
+                        borderRadius: 18,
+                        border:
+                          packageLocation === `Shelf ${shelf}`
+                            ? "2px solid #2563eb"
+                            : "1px solid #cbd5e1",
+                        background:
+                          packageLocation === `Shelf ${shelf}`
+                            ? "#eff6ff"
+                            : "white",
+                        color: "#1f2937",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {shelf}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label>
+                EXTRA DETAILS <span>OPTIONAL</span>
+                <input
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="e.g. behind passenger seat, fragile, long item…"
+                />
+              </label>
+              <div
+                className="package-description-preview"
+                style={{
+                  padding: 10,
+                  borderRadius: 8,
+                  background: "#f1f5f9",
+                  color: "#334155",
+                  fontSize: 13,
+                }}
+              >
+                <strong>Package note preview:</strong>{" "}
+                {[
+                  packageBrand,
+                  tapeColor ? `${tapeColor} tape` : "",
+                  packageSize,
+                  packageLocation,
+                  description.trim(),
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "No package details selected"}
+              </div>
+            </div>
 
             <label className="address-field">
               DELIVERY ADDRESS <b>*</b>
@@ -2186,7 +2526,7 @@ export default function Tracker() {
 
           {optimizing
             ? "Optimizing route…"
-            : `Optimize round trip from 985 Moodie Drive (${stops.length} stops)`}
+            : `Optimize from current location → 985 Moodie Drive (${stops.length} stops)`}
         </button>
 
         {visibleStops.length ? (
