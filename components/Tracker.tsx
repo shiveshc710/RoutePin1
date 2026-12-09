@@ -2271,6 +2271,8 @@ export default function Tracker() {
                   <option value="">No tape / N/A</option>
                   <option value="Yellow">Yellow tape</option>
                   <option value="Green">Green tape</option>
+                  <option value="Blue">Blue tape</option>
+                  <option value="Red">Red tape</option>
                 </select>
               </label>
 
@@ -2517,10 +2519,8 @@ export default function Tracker() {
                           />
                         )}
                         <div>
-                          <strong>
-                            Package {packageIndex + 1}
-                            {item.brand ? ` · ${item.brand}` : ""}
-                          </strong>
+                          <strong>Package {packageIndex + 1}</strong>
+                          {item.brand ? ` · ${item.brand}` : ""}
                           {packageSummary(item) || "Package details not added"}
                           {item.deadline && (
                             <span className="package-deadline">
