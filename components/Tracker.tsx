@@ -2520,7 +2520,7 @@ export default function Tracker() {
                         )}
                         <div>
                           <strong>Package {packageIndex + 1}</strong>
-                          {item.brand ? ` · ${item.brand}` : ""}
+                          {item.brand ? `${item.brand} · ` : ""}
                           {packageSummary(item) || "Package details not added"}
                           {item.deadline && (
                             <span className="package-deadline">
