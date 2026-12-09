@@ -16,6 +16,11 @@ export type PackageItem = {
   id: string;
   barcode: string;
   description: string;
+  brand?: string;
+  tapeColor?: string;
+  size?: string;
+  truckLocation?: string;
+  deadline?: string;
 };
 
 export type Stop = {
@@ -314,6 +319,12 @@ function normalizeStop(stop: any): Stop {
           barcode: typeof item.barcode === "string" ? item.barcode : "",
           description:
             typeof item.description === "string" ? item.description : "",
+          brand: typeof item.brand === "string" ? item.brand : "",
+          tapeColor: typeof item.tapeColor === "string" ? item.tapeColor : "",
+          size: typeof item.size === "string" ? item.size : "",
+          truckLocation:
+            typeof item.truckLocation === "string" ? item.truckLocation : "",
+          deadline: typeof item.deadline === "string" ? item.deadline : "",
         }))
     : [];
   const packages: PackageItem[] = savedPackages.length
@@ -323,6 +334,11 @@ function normalizeStop(stop: any): Stop {
           id: `${stop.id ?? "stop"}-package-legacy`,
           barcode: legacyBarcode,
           description: legacyDescription,
+          brand: "",
+          tapeColor: "",
+          size: "",
+          truckLocation: "",
+          deadline: "",
         },
       ];
 
@@ -424,6 +440,40 @@ function packagesForStop(stop: Stop): PackageItem[] {
   ];
 }
 
+const BRAND_COLORS: Record<string, string> = {
+  Walmart: "#2563eb",
+  "Hello Fresh": "#16a34a",
+  "Pet Valu": "#8b5cf6",
+  Treatsmart: "#dc2626",
+  Tires: "#111827",
+};
+
+function packageSummary(item: PackageItem): string {
+  return [
+    item.tapeColor ? `${item.tapeColor} tape` : "",
+    item.size ? `${item.size} size` : "",
+    item.truckLocation,
+    item.description,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function earliestStopDeadline(stop: Stop): string {
+  const deadlines = packagesForStop(stop)
+    .map((item) => item.deadline)
+    .filter((value): value is string => Boolean(value))
+    .sort();
+  return deadlines[0] ?? "";
+}
+
+function deadlineTimestamp(value: string, baseDate = new Date()): number {
+  const [hours, minutes] = value.split(":").map(Number);
+  const date = new Date(baseDate);
+  date.setHours(hours, minutes, 0, 0);
+  return date.getTime();
+}
+
 async function resolveWithGooglePlaces(
   address: string,
 ): Promise<{ address: string; lat: number; lng: number } | null> {
@@ -475,10 +525,11 @@ export default function Tracker() {
   const [name, setName] = useState("");
 
   const [description, setDescription] = useState("");
-  const [packageBrand, setPackageBrand] = useState("");
+  const [brand, setBrand] = useState("");
   const [tapeColor, setTapeColor] = useState("");
   const [packageSize, setPackageSize] = useState("");
-  const [packageLocation, setPackageLocation] = useState("");
+  const [truckLocation, setTruckLocation] = useState("");
+  const [deadline, setDeadline] = useState("");
 
   const [busy, setBusy] = useState(false);
 
@@ -1055,15 +1106,12 @@ export default function Tracker() {
       const packageItem: PackageItem = {
         id: crypto.randomUUID(),
         barcode: normalizedBarcode,
-        description: [
-          packageBrand,
-          tapeColor ? `${tapeColor} tape` : "",
-          packageSize,
-          packageLocation,
-          description.trim(),
-        ]
-          .filter(Boolean)
-          .join(" · "),
+        description: description.trim(),
+        brand,
+        tapeColor,
+        size: packageSize,
+        truckLocation,
+        deadline,
       };
       const stopName = name.trim() || parsed?.name || "";
       const activeMatch = stops.find((stop) =>
@@ -1143,10 +1191,11 @@ export default function Tracker() {
       setBarcode("");
       setName("");
       setDescription("");
-      setPackageBrand("");
+      setBrand("");
       setTapeColor("");
       setPackageSize("");
-      setPackageLocation("");
+      setTruckLocation("");
+      setDeadline("");
 
       selectedPlaceRef.current = null;
       placesSessionRef.current = null;
@@ -1212,51 +1261,29 @@ export default function Tracker() {
     }
 
     if (!navigator.geolocation) {
-      setMessage(
-        "This browser does not support GPS location. Enable location services or try another browser.",
-      );
+      setMessage("Your browser does not support location services.");
       return;
     }
 
     setOptimizing(true);
-    setMessage("Getting your current GPS location…");
+    setMessage("Getting your current location and checking package deadlines…");
 
     try {
-      const currentLocation = await new Promise<{ lat: number; lng: number }>(
+      const position = await new Promise<GeolocationPosition>(
         (resolve, reject) => {
-          navigator.geolocation.getCurrentPosition(
-            (position) =>
-              resolve({
-                lat: position.coords.latitude,
-                lng: position.coords.longitude,
-              }),
-            (error) => {
-              if (error.code === error.PERMISSION_DENIED) {
-                reject(
-                  new Error(
-                    "Location permission was denied. Allow RoutePin to access your location, then optimize again.",
-                  ),
-                );
-              } else if (error.code === error.TIMEOUT) {
-                reject(
-                  new Error(
-                    "Could not get your GPS location in time. Move somewhere with a better GPS signal and try again.",
-                  ),
-                );
-              } else {
-                reject(
-                  new Error(
-                    "Your current GPS location is unavailable. Check that location services are enabled and try again.",
-                  ),
-                );
-              }
-            },
-            { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
-          );
+          navigator.geolocation.getCurrentPosition(resolve, reject, {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 30000,
+          });
         },
       );
 
-      // Start at the phone's current GPS position and finish at the FedEx station.
+      const currentLocation = {
+        lat: position.coords.latitude,
+        lng: position.coords.longitude,
+      };
+      // Fixed return destination: FedEx station, 985 Moodie Drive, Nepean, ON.
       const station = { lat: 45.2791694, lng: -75.8085255 };
       const coordinates = [
         `${currentLocation.lng},${currentLocation.lat}`,
@@ -1264,50 +1291,124 @@ export default function Tracker() {
         `${station.lng},${station.lat}`,
       ].join(";");
 
-      setMessage(
-        "Optimizing route from your current location to 985 Moodie Drive…",
-      );
+      setMessage("Calculating driving times and deadline-aware stop order…");
       const response = await fetch(
-        `https://router.project-osrm.org/trip/v1/driving/${coordinates}?source=first&destination=last&roundtrip=false&overview=false`,
+        `https://router.project-osrm.org/table/v1/driving/${coordinates}?annotations=duration`,
       );
-
       if (!response.ok) {
         throw new Error("The route service is temporarily unavailable.");
       }
-
       const result = await response.json();
-      if (result.code !== "Ok" || !Array.isArray(result.waypoints)) {
-        throw new Error(
-          "Could not find a drivable route from your current location to 985 Moodie Drive. Check the map pins and try again.",
-        );
-      }
-
-      const optimized = stops
-        .map((stop, index) => ({ stop, waypoint: result.waypoints[index + 1] }))
-        .sort(
-          (a, b) =>
-            (a.waypoint?.waypoint_index ?? Number.MAX_SAFE_INTEGER) -
-            (b.waypoint?.waypoint_index ?? Number.MAX_SAFE_INTEGER),
-        )
-        .map((entry) => entry.stop);
-
+      const durations: (number | null)[][] | undefined = result.durations;
       if (
-        optimized.length !== stops.length ||
-        optimized.some((stop) => !stop)
+        result.code !== "Ok" ||
+        !Array.isArray(durations) ||
+        durations.length !== stops.length + 2
       ) {
         throw new Error(
-          "The route service did not return every delivery stop.",
+          "Could not calculate driving times for every stop. Check the map pins and try again.",
         );
       }
 
-      setStops(optimized);
+      const remaining = stops.map((stop, index) => ({
+        stop,
+        matrixIndex: index + 1,
+        deadline: earliestStopDeadline(stop),
+      }));
+      const ordered: Stop[] = [];
+      let currentMatrixIndex = 0;
+      let elapsedSeconds = 0;
+      const optimizationStart = Date.now();
+      let missedDeadlines = 0;
+
+      while (remaining.length) {
+        const deadlineStops = remaining.filter((entry) => entry.deadline);
+        let selectedIndex = 0;
+
+        if (deadlineStops.length) {
+          // Among deadline stops, choose the least remaining time (deadline slack),
+          // using actual road travel duration from the current route position.
+          let bestSlack = Number.POSITIVE_INFINITY;
+          let bestTravel = Number.POSITIVE_INFINITY;
+          for (let i = 0; i < remaining.length; i++) {
+            const candidate = remaining[i];
+            if (!candidate.deadline) continue;
+            const travel =
+              durations[currentMatrixIndex]?.[candidate.matrixIndex];
+            if (travel == null || !Number.isFinite(travel)) continue;
+            const arrival =
+              optimizationStart + (elapsedSeconds + travel) * 1000;
+            const slack = deadlineTimestamp(candidate.deadline) - arrival;
+            if (
+              slack < bestSlack ||
+              (slack === bestSlack && travel < bestTravel)
+            ) {
+              bestSlack = slack;
+              bestTravel = travel;
+              selectedIndex = i;
+            }
+          }
+          if (!remaining[selectedIndex].deadline) {
+            throw new Error(
+              "The route service could not connect to a stop with a delivery deadline.",
+            );
+          }
+          if (bestSlack < 0) missedDeadlines++;
+        } else {
+          // Once all time-sensitive deliveries are placed, take the nearest next stop.
+          let shortest = Number.POSITIVE_INFINITY;
+          for (let i = 0; i < remaining.length; i++) {
+            const travel =
+              durations[currentMatrixIndex]?.[remaining[i].matrixIndex];
+            if (travel != null && travel < shortest) {
+              shortest = travel;
+              selectedIndex = i;
+            }
+          }
+        }
+
+        const [selected] = remaining.splice(selectedIndex, 1);
+        const travel = durations[currentMatrixIndex]?.[selected.matrixIndex];
+        if (travel == null || !Number.isFinite(travel)) {
+          throw new Error(
+            "A stop is unreachable by the route service. Check its address pin.",
+          );
+        }
+        elapsedSeconds += travel;
+        ordered.push(selected.stop);
+        currentMatrixIndex = selected.matrixIndex;
+      }
+
+      const returnSeconds = durations[currentMatrixIndex]?.[stops.length + 1];
+      if (returnSeconds == null || !Number.isFinite(returnSeconds)) {
+        throw new Error(
+          "Could not calculate the return trip to 985 Moodie Drive.",
+        );
+      }
+      elapsedSeconds += returnSeconds;
+
+      setStops(ordered);
+      const estimatedMinutes = Math.round(elapsedSeconds / 60);
       setMessage(
-        "Route optimized from your current GPS location, through your delivery stops, and ending at 985 Moodie Drive. Follow the reordered stop list from top to bottom. Live traffic is not included.",
+        `Route ordered from your current location to 985 Moodie Drive. ${estimatedMinutes} min estimated driving time, excluding delivery time and live traffic.${missedDeadlines ? ` ${missedDeadlines} deadline${missedDeadlines === 1 ? " was" : "s were"} already projected late using current time.` : " Package deadlines were included in the stop order."}`,
       );
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Could not optimize route.",
-      );
+      let detail =
+        error instanceof Error ? error.message : "Could not optimize route.";
+      if (typeof error === "object" && error !== null && "code" in error) {
+        const geoError = error as GeolocationPositionError;
+        if (geoError.code === geoError.PERMISSION_DENIED) {
+          detail =
+            "Location permission was denied. Allow location access and try again.";
+        } else if (
+          geoError.code === geoError.POSITION_UNAVAILABLE ||
+          geoError.code === geoError.TIMEOUT
+        ) {
+          detail =
+            "Could not get your current location. Check GPS/location settings and try again.";
+        }
+      }
+      setMessage(detail);
     } finally {
       setOptimizing(false);
     }
@@ -1354,10 +1455,11 @@ export default function Tracker() {
     setAddress("");
     setName("");
     setDescription("");
-    setPackageBrand("");
+    setBrand("");
     setTapeColor("");
     setPackageSize("");
-    setPackageLocation("");
+    setTruckLocation("");
+    setDeadline("");
 
     setSuggestions([]);
     setSuggestionsOpen(false);
@@ -1385,6 +1487,8 @@ export default function Tracker() {
       ...packagesForStop(stop).flatMap((item) => [
         item.barcode,
         item.description,
+        packageSummary(item),
+        item.deadline ?? "",
       ]),
     ].some((value) => (value ?? "").toLowerCase().includes(searchTerm));
   const visibleStops = stops.filter(matchesStopSearch);
@@ -1716,6 +1820,59 @@ export default function Tracker() {
           overflow-wrap: anywhere;
         }
 
+        .package-fields-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+        }
+
+        .package-fields-grid label {
+          min-width: 0;
+        }
+
+        .package-fields-grid select,
+        .package-fields-grid input {
+          width: 100%;
+          min-width: 0;
+        }
+
+        .brand-option-dot,
+        .package-brand-dot {
+          display: inline-block;
+          width: 9px;
+          height: 9px;
+          margin-right: 7px;
+          border-radius: 50%;
+          vertical-align: middle;
+        }
+
+        .package-brand-dot {
+          flex: 0 0 9px;
+          margin: 4px 0 0;
+        }
+
+        .package-deadline {
+          display: inline-flex;
+          margin-top: 5px;
+          padding: 2px 7px;
+          border-radius: 6px;
+          background: #fff4e5;
+          color: #9a4d00;
+          font-size: 11px;
+          font-weight: 700;
+        }
+
+        .stop-deadline {
+          display: inline-flex;
+          margin: 7px 0 0 6px;
+          padding: 3px 8px;
+          border-radius: 999px;
+          background: #fff1db;
+          color: #9a4d00;
+          font-size: 11px;
+          font-weight: 700;
+        }
+
         .package-list {
           display: grid;
           gap: 6px;
@@ -1797,6 +1954,10 @@ export default function Tracker() {
         }
 
         @media (max-width: 600px) {
+          .package-fields-grid {
+            grid-template-columns: 1fr 1fr;
+          }
+
           .stop-item {
             flex-wrap: wrap;
           }
@@ -2085,6 +2246,86 @@ export default function Tracker() {
               />
             </label>
 
+            <div className="package-fields-grid">
+              <label>
+                STORE / PACKAGE TYPE <span>OPTIONAL</span>
+                <select
+                  value={brand}
+                  onChange={(e) => setBrand(e.target.value)}
+                >
+                  <option value="">Select type</option>
+                  <option value="Walmart">🔵 Walmart</option>
+                  <option value="Hello Fresh">🟢 Hello Fresh</option>
+                  <option value="Pet Valu">🟣 Pet Valu</option>
+                  <option value="Treatsmart">🔴 Treatsmart</option>
+                  <option value="Tires">⚫ Tires</option>
+                </select>
+              </label>
+
+              <label>
+                TAPE COLOR <span>OPTIONAL</span>
+                <select
+                  value={tapeColor}
+                  onChange={(e) => setTapeColor(e.target.value)}
+                >
+                  <option value="">No tape / N/A</option>
+                  <option value="Yellow">Yellow tape</option>
+                  <option value="Green">Green tape</option>
+                </select>
+              </label>
+
+              <label>
+                PACKAGE SIZE <span>OPTIONAL</span>
+                <select
+                  value={packageSize}
+                  onChange={(e) => setPackageSize(e.target.value)}
+                >
+                  <option value="">Select size</option>
+                  <option value="Small">Small</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Large">Large</option>
+                </select>
+              </label>
+
+              <label>
+                TRUCK LOCATION <span>OPTIONAL</span>
+                <select
+                  value={truckLocation}
+                  onChange={(e) => setTruckLocation(e.target.value)}
+                >
+                  <option value="">Select location</option>
+                  <option value="Floor">Floor</option>
+                  {Array.from(
+                    { length: 16 },
+                    (_, index) => 1000 + index * 500,
+                  ).map((shelf) => (
+                    <option key={shelf} value={`Shelf ${shelf}`}>
+                      Shelf {shelf}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                DELIVERY DEADLINE <span>OPTIONAL</span>
+                <input
+                  type="time"
+                  value={deadline}
+                  onChange={(e) => setDeadline(e.target.value)}
+                  aria-label="Package delivery deadline"
+                />
+              </label>
+
+              <label>
+                EXTRA DETAILS <span>OPTIONAL</span>
+                <input
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="e.g. Long / heavy / brown box"
+                />
+              </label>
+            </div>
+
             <label className="address-field">
               DELIVERY ADDRESS <b>*</b>
               <textarea
@@ -2096,7 +2337,7 @@ export default function Tracker() {
                   window.setTimeout(() => setSuggestionsOpen(false), 180);
                 }}
                 placeholder="Start typing a street address…"
-                rows={2}
+                rows={3}
                 autoComplete="off"
               />
               {suggestionsOpen && suggestions.length > 0 && (
@@ -2127,223 +2368,6 @@ export default function Tracker() {
                 </div>
               )}
             </label>
-
-            <div
-              className="package-location-builder"
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                gap: 10,
-                margin: "10px 0",
-                padding: 12,
-                border: "1px solid #dbe2ea",
-                borderRadius: 12,
-                background: "#f8fafc",
-              }}
-            >
-              <div
-                style={{
-                  gridColumn: "1 / -1",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: 8,
-                }}
-              >
-                <strong style={{ fontSize: 13 }}>PACKAGE DETAILS</strong>
-                <span style={{ fontSize: 10, color: "#64748b" }}>
-                  OPTIONAL · QUICK SELECT
-                </span>
-              </div>
-
-              <label style={{ minWidth: 0 }}>
-                STORE / SENDER
-                <span
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 7,
-                    marginTop: 5,
-                  }}
-                >
-                  {packageBrand && (
-                    <span
-                      className="package-color-dot"
-                      style={{
-                        backgroundColor: (
-                          {
-                            Walmart: "#2878e5",
-                            "Hello Fresh": "#269b55",
-                            "Pet Valu": "#8b4bb8",
-                            Treatsmart: "#e04444",
-                            Tires: "#222222",
-                          } as Record<string, string>
-                        )[packageBrand],
-                      }}
-                    />
-                  )}
-                  <select
-                    value={packageBrand}
-                    onChange={(e) => setPackageBrand(e.target.value)}
-                    style={{
-                      width: "100%",
-                      minWidth: 0,
-                      padding: "10px 8px",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: 8,
-                      background: "white",
-                      color: "#1f2937",
-                    }}
-                  >
-                    <option value="">Select store</option>
-                    <option value="Walmart">Walmart</option>
-                    <option value="Hello Fresh">Hello Fresh</option>
-                    <option value="Pet Valu">Pet Valu</option>
-                    <option value="Treatsmart">Treatsmart</option>
-                    <option value="Tires">Tires</option>
-                  </select>
-                </span>
-              </label>
-
-              <label style={{ minWidth: 0 }}>
-                TAPE COLOR
-                <span
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 7,
-                    marginTop: 5,
-                  }}
-                >
-                  {tapeColor && (
-                    <span
-                      className="package-color-dot"
-                      style={{
-                        backgroundColor: (
-                          {
-                            Yellow: "#f4d21f",
-                            Green: "#269b55",
-                            Blue: "#2878e5",
-                            Red: "#e04444",
-                            Black: "#222222",
-                            White: "#ffffff",
-                          } as Record<string, string>
-                        )[tapeColor],
-                        border:
-                          tapeColor === "White"
-                            ? "1px solid #94a3b8"
-                            : undefined,
-                      }}
-                    />
-                  )}
-                  <select
-                    value={tapeColor}
-                    onChange={(e) => setTapeColor(e.target.value)}
-                    style={{
-                      width: "100%",
-                      minWidth: 0,
-                      padding: "10px 8px",
-                      border: "1px solid #cbd5e1",
-                      borderRadius: 8,
-                      background: "white",
-                      color: "#1f2937",
-                    }}
-                  >
-                    <option value="">No tape / select</option>
-                    {["Yellow", "Green", "Blue", "Red", "Black", "White"].map(
-                      (color) => (
-                        <option key={color} value={color}>
-                          {color}
-                        </option>
-                      ),
-                    )}
-                  </select>
-                </span>
-              </label>
-
-              <label style={{ minWidth: 0 }}>
-                PACKAGE SIZE
-                <select
-                  value={packageSize}
-                  onChange={(e) => setPackageSize(e.target.value)}
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    marginTop: 5,
-                    padding: "10px 8px",
-                    border: "1px solid #cbd5e1",
-                    borderRadius: 8,
-                    background: "white",
-                    color: "#1f2937",
-                  }}
-                >
-                  <option value="">Select size</option>
-                  <option value="Small">Small</option>
-                  <option value="Medium">Medium</option>
-                  <option value="Large">Large</option>
-                </select>
-              </label>
-
-              <label style={{ minWidth: 0 }}>
-                TRUCK LOCATION
-                <select
-                  value={packageLocation}
-                  onChange={(e) => setPackageLocation(e.target.value)}
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    marginTop: 5,
-                    padding: "10px 8px",
-                    border: "1px solid #cbd5e1",
-                    borderRadius: 8,
-                    background: "white",
-                    color: "#1f2937",
-                  }}
-                >
-                  <option value="">Select location</option>
-                  <option value="Floor">Floor</option>
-                  {Array.from({ length: 14 }, (_, index) =>
-                    String(1000 + index * 500),
-                  ).map((shelf) => (
-                    <option key={shelf} value={`Shelf ${shelf}`}>
-                      Shelf {shelf}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label style={{ gridColumn: "1 / -1", minWidth: 0 }}>
-                EXTRA DETAILS <span>OPTIONAL</span>
-                <input
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="e.g. fragile, long item, behind passenger seat…"
-                />
-              </label>
-
-              <div
-                className="package-description-preview"
-                style={{
-                  gridColumn: "1 / -1",
-                  padding: "8px 10px",
-                  borderRadius: 8,
-                  background: "#eaf0f6",
-                  color: "#334155",
-                  fontSize: 12,
-                }}
-              >
-                <strong>Package note:</strong>{" "}
-                {[
-                  packageBrand,
-                  tapeColor ? `${tapeColor} tape` : "",
-                  packageSize,
-                  packageLocation,
-                  description.trim(),
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || "No details selected"}
-              </div>
-            </div>
 
             <button className="add-button" disabled={busy}>
               {busy ? (
@@ -2451,7 +2475,7 @@ export default function Tracker() {
 
           {optimizing
             ? "Optimizing route…"
-            : `Optimize from current location → 985 Moodie Drive (${stops.length} stops)`}
+            : `Optimize from my location → 985 Moodie Drive (${stops.length} stops)`}
         </button>
 
         {visibleStops.length ? (
@@ -2474,14 +2498,35 @@ export default function Tracker() {
                     {packagesForStop(stop).length === 1 ? "" : "s"} at this
                     address
                   </span>
+                  {earliestStopDeadline(stop) && (
+                    <span className="stop-deadline">
+                      Earliest deadline: {earliestStopDeadline(stop)}
+                    </span>
+                  )}
                   <div className="package-list">
                     {packagesForStop(stop).map((item, packageIndex) => (
                       <div className="package-row" key={item.id}>
-                        <span aria-hidden="true">📦</span>
+                        {item.brand && BRAND_COLORS[item.brand] && (
+                          <span
+                            className="package-brand-dot"
+                            style={{
+                              backgroundColor: BRAND_COLORS[item.brand],
+                            }}
+                            aria-label={`${item.brand} package`}
+                            title={item.brand}
+                          />
+                        )}
                         <div>
-                          <strong>Package {packageIndex + 1}</strong>
-                          {item.description ||
-                            "Truck location description not added"}
+                          <strong>
+                            Package {packageIndex + 1}
+                            {item.brand ? ` · ${item.brand}` : ""}
+                          </strong>
+                          {packageSummary(item) || "Package details not added"}
+                          {item.deadline && (
+                            <span className="package-deadline">
+                              Deliver by {item.deadline}
+                            </span>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -2557,14 +2602,36 @@ export default function Tracker() {
                       {packagesForStop(stop).length === 1 ? "" : "s"} at this
                       address
                     </span>
+                    {earliestStopDeadline(stop) && (
+                      <span className="stop-deadline">
+                        Earliest deadline: {earliestStopDeadline(stop)}
+                      </span>
+                    )}
                     <div className="package-list">
                       {packagesForStop(stop).map((item, packageIndex) => (
                         <div className="package-row" key={item.id}>
-                          <span aria-hidden="true">📦</span>
+                          {item.brand && BRAND_COLORS[item.brand] && (
+                            <span
+                              className="package-brand-dot"
+                              style={{
+                                backgroundColor: BRAND_COLORS[item.brand],
+                              }}
+                              aria-label={`${item.brand} package`}
+                              title={item.brand}
+                            />
+                          )}
                           <div>
-                            <strong>Package {packageIndex + 1}</strong>
-                            {item.description ||
-                              "Truck location description not added"}
+                            <strong>
+                              Package {packageIndex + 1}
+                              {item.brand ? ` · ${item.brand}` : ""}
+                            </strong>
+                            {packageSummary(item) ||
+                              "Package details not added"}
+                            {item.deadline && (
+                              <span className="package-deadline">
+                                Deliver by {item.deadline}
+                              </span>
+                            )}
                           </div>
                         </div>
                       ))}
